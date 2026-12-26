@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Validate contractor job-photo closeout packets: paired Before/After line reconciliation, reversed EXIF timestamp detection, open punch blockers, and PII hygiene checks.">
+  <title>Contractor Closeout Preflight Validator</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <span class="brand">Contractor Closeout Preflight Schema</span>
+      <nav aria-label="Workbench navigation">
+        <a href="https://closeout.anvildeck.com/job-photo-report">Open Job Photo Report Workbench</a>
+        <a href="https://closeout.anvildeck.com/">CloseoutPack</a>
+        <a href="./LICENSE">MIT License</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Job-Photo Closeout Preflight Validator</h1>
+      <p class="subtitle">Reconcile paired Before/After line numbers, catch reversed capture timestamps, audit open punch-list blockers, and scan notes for leaked phone or lockbox digits before client sign-off.</p>
+
+      <div class="gate-banner" role="status" aria-live="polite">
+        <div>
+          <span class="mono">SIGN-OFF PREFLIGHT GATE</span>
+          <p id="gate-label" class="gate-status">Evaluating...</p>
+        </div>
+        <div class="metrics">
+          <div class="metric"><span>Paired Lines</span><strong id="m-paired">0 / 0</strong></div>
+          <div class="metric"><span>Reversed Pairs</span><strong id="m-swapped">0</strong></div>
+          <div class="metric"><span>Open Blockers</span><strong id="m-open">0</strong></div>
+          <div class="metric"><span>PII / Hygiene</span><strong id="m-hygiene">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-main">
+      <section class="panel" aria-labelledby="editor-heading">
+        <h2 id="editor-heading">Work-Order Payload</h2>
+        <div class="toolbar">
+          <button type="button" id="btn-sample-issues">Load Turnover Sample (4 Issues)</button>
+          <button type="button" id="btn-sample-clean">Load Clean Sign-Off Sample</button>
+          <button type="button" id="btn-fix-swaps" class="primary">Auto-Swap Reversed Timestamps</button>
+          <button type="button" id="btn-add-line">+ Add Work-Order Line</button>
+        </div>
+
+        <form id="preflight-form">
+          <div class="fields-3">
+            <label>Work Order No
+              <input id="wo-no" type="text" maxlength="80" placeholder="WO-2026-418">
+            </label>
+            <label>Property / Site
+              <input id="wo-property" type="text" maxlength="160" placeholder="Maplewood Apt 3B">
+            </label>
+            <label>Validation Preset
+              <select id="wo-preset">
+                <option value="before-after">Paired Before / After Report</option>
+                <option value="closeout-binder">Closeout Binder Tabs</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="line-items" class="line-list"></div>
+        </form>
+
+        <div class="paste-box">
+          <label>Quick-Paste Punchlist Importer (Room | Scope | Notes)
+            <textarea id="quick-paste" placeholder="Kitchen | Replace GFCI outlet | Tested trip button&#10;Hallway: Touch up baseboard scuff"></textarea>
+          </label>
+          <div class="toolbar" style="margin-top:0.5rem;margin-bottom:0;">
+            <button type="button" id="btn-import-paste">Append Punchlist Lines</button>
+          </div>
+          <p id="paste-error" class="error-msg" hidden></p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="audit-heading">
+        <h2 id="audit-heading">Line-by-Line Reconciliation &amp; Hygiene</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Line</th>
+                <th scope="col">Scope &amp; Room</th>
+                <th scope="col">Pair State</th>
+                <th scope="col">Findings</th>
+              </tr>
+            </thead>
+            <tbody id="audit-rows"></tbody>
+          </table>
+        </div>
+
+        <h2 style="margin-top:1.15rem;">Open Punch-Item Blockers</h2>
+        <ul id="blocker-list" class="list-clean"></ul>
+
+        <h2 style="margin-top:1.15rem;">PII &amp; Payload Hygiene Findings</h2>
+        <ul id="hygiene-list" class="list-clean"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <ul>
+      <li><a href="https://closeout.anvildeck.com/">CloseoutPack — Contractor Closeout &amp; Turnover Suite</a></li>
+      <li><a href="https://closeout.anvildeck.com/job-photo-report">Before &amp; After Job Photo Report Builder</a></li>
+      <li><a href="./LICENSE">MIT License</a></li>
+    </ul>
+    <p>Zero-dependency browser preflight validator. All work-order checks execute locally in your browser.</p>
+  </footer>
+
+  <template id="line-template">
+    <fieldset class="line-item">
+      <legend>Line Item</legend>
+      <div class="fields-3">
+        <label>Line No
+          <input name="lineNo" type="text" maxlength="40" placeholder="WO-01">
+        </label>
+        <label>Room / Area
+          <input name="room" type="text" maxlength="100" placeholder="Hall bath">
+        </label>
+        <label>Status
+          <select name="status">
+            <option value="completed">completed</option>
+            <option value="open">open</option>
+            <option value="blocked">blocked</option>
+          </select>
+        </label>
+      </div>
+      <div class="fields-2">
+        <label>Scope Title
+          <input name="scopeTitle" type="text" maxlength="160" placeholder="Replace vanity faucet">
+        </label>
+        <label>Field Notes (PII-checked)
+          <input name="notes" type="text" maxlength="500" placeholder="Pressure tested clean.">
+        </label>
+      </div>
+      <div class="fields-2">
+        <label>Before Photo Ref
+          <input name="beforePhoto" type="text" placeholder="photos/wo01-before.jpg">
+        </label>
+        <label>After Photo Ref
+          <input name="afterPhoto" type="text" placeholder="photos/wo01-after.jpg">
+        </label>
+      </div>
+      <div class="fields-3" style="margin-top:0.55rem;">
+        <label>Before Taken At (ISO)
+          <input name="beforeTakenAt" type="text" placeholder="2026-04-20T14:00:00Z">
+        </label>
+        <label>After Taken At (ISO)
+          <input name="afterTakenAt" type="text" placeholder="2026-04-21T18:00:00Z">
+        </label>
+        <div style="display:flex;align-items:end;">
+          <button type="button" class="btn-remove" style="width:100%;">Remove Line</button>
+        </div>
+      </div>
+    </fieldset>
+  </template>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "contractor-closeout-preflight-schema",
+  "version": "1.0.0",
+  "description": "Zero-dependency contractor job-photo closeout preflight validator: Before/After line reconciliation, reversed timestamp detection, punch-item blockers, and PII hygiene linter.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": {
+    "closeout-preflight": "./src/cli.js"
+  },
+  "files": [
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "contractor",
+    "closeout",
+    "punch-list",
+    "job-photo-report",
+    "before-after",
+    "preflight-validation",
+    "property-turnover"
+  ],
+  "license": "MIT",
+  "homepage": "https://closeout.anvildeck.com/job-photo-report"
+}
